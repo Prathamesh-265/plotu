@@ -1,0 +1,27 @@
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --plotu-ink: #111827;
+  --plotu-surface: #ffffff;
+  --plotu-border: #e2e8f0;
+  --plotu-secondary: #475569;
+  --plotu-muted: #f8fafc;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.plotu-floating {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 14px rgba(17, 24, 39, 0.12);
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  opacity: 0.72;
+}
