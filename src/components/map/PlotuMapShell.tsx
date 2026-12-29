@@ -8,6 +8,7 @@ import { TopControlBar, type MapFilters } from '@/components/map/TopControlBar';
 import { PropertyDetailCard } from '@/components/property/PropertyDetailCard';
 import { ListLandModal } from '@/components/listing/ListLandModal';
 import { DICTIONARY, type Locale } from '@/lib/i18n/dictionary';
+import type { Lang } from '@/lib/i18n/languages';
 import { formatInrCompact, formatPillLabel } from '@/lib/geo/units';
 import type { PublicListing, TelanganaLocationHit } from '@/lib/data/listings';
 import { findCorridor, isWithin1km, type Corridor } from '@/lib/geo/corridors';
@@ -29,8 +30,8 @@ interface PlotuMapShellProps {
   signedIn?: boolean;
 }
 
-const DEFAULT_CENTER: [number, number] = [78.44, 17.28]; // Greater Hyderabad / Telangana corridors
-const DEFAULT_ZOOM = 10.2;
+const DEFAULT_CENTER: [number, number] = [79, 22.5]; // India
+const DEFAULT_ZOOM = 4.2;
 
 const STREET_STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -69,7 +70,8 @@ export function PlotuMapShell({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
 
-  const [locale, setLocale] = useState<Locale>('en');
+  const [lang, setLang] = useState<Lang>('en');
+  const locale: Locale = lang === 'te' ? 'te' : 'en';
   const [isSatellite, setIsSatellite] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [allListings, setListings] = useState<PublicListing[]>(initialListings);
@@ -277,9 +279,10 @@ export function PlotuMapShell({
       style: STREET_STYLE,
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
+      minZoom: 3,
       maxBounds: [
-        [76.8, 15.6],
-        [81.6, 20.1],
+        [55, 0],
+        [110, 42],
       ],
     });
 
@@ -438,8 +441,8 @@ export function PlotuMapShell({
 
       {/* Top Floating Control Row */}
       <TopControlBar
-        locale={locale}
-        onToggleLocale={() => setLocale((l) => (l === 'en' ? 'te' : 'en'))}
+        lang={lang}
+        onChangeLang={setLang}
         filters={filters}
         onChangeFilters={setFilters}
         onSelectLocation={(loc: TelanganaLocationHit) => {
@@ -548,8 +551,8 @@ export function PlotuMapShell({
             mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 700 })
           }
           className="rounded-xl plotu-floating p-2.5 text-[#111827] hover:bg-[#F8FAFC]"
-          aria-label="Recenter Telangana"
-          title="Recenter Telangana"
+          aria-label="Recenter India"
+          title="Recenter India"
         >
           <Crosshair className="h-4 w-4" />
         </button>

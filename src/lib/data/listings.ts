@@ -46,7 +46,7 @@ export interface TelanganaLocationHit {
   id: string;
   name_en: string;
   name_te: string;
-  location_type: 'district' | 'mandal' | 'village' | 'orr_exit' | 'corridor';
+  location_type: 'district' | 'mandal' | 'village' | 'orr_exit' | 'corridor' | 'place';
   district: string;
   mandal: string | null;
   lng: number;

@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   }
 
   const q = parsed.data;
-  const clamped = clampViewportBbox(q.minLng, q.minLat, q.maxLng, q.maxLat, 3.5);
+  const clamped = clampViewportBbox(q.minLng, q.minLat, q.maxLng, q.maxLat, 55);
 
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     try {

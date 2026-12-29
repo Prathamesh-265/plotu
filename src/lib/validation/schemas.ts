@@ -10,18 +10,18 @@ export const GeoJsonPolygonSchema = z.object({
   coordinates: z
     .array(
       z
-        .array(z.tuple([z.number().min(76.5).max(81.5), z.number().min(15.5).max(20.0)]))
+        .array(z.tuple([z.number().min(68).max(97.5), z.number().min(6).max(37.6)]))
         .min(4)
     )
     .min(1),
 });
 
 export const ViewportQuerySchema = z.object({
-  minLng: z.coerce.number().min(76.0).max(82.0),
-  minLat: z.coerce.number().min(15.0).max(20.5),
-  maxLng: z.coerce.number().min(76.0).max(82.0),
-  maxLat: z.coerce.number().min(15.0).max(20.5),
-  zoom: z.coerce.number().int().min(6).max(20).default(11),
+  minLng: z.coerce.number().min(50).max(115),
+  minLat: z.coerce.number().min(-5).max(47),
+  maxLng: z.coerce.number().min(50).max(115),
+  maxLat: z.coerce.number().min(-5).max(47),
+  zoom: z.coerce.number().int().min(3).max(20).default(11),
   landType: z.enum(['open_plot', 'farm_land']).optional(),
   minPriceTotal: z.coerce.number().int().nonnegative().optional(),
   maxPriceTotal: z.coerce.number().int().positive().optional(),
@@ -77,8 +77,8 @@ export const CreateListingSchema = z.object({
   is_corner: z.boolean().default(false),
   attributes_json: z.record(z.union([z.string(), z.number(), z.boolean()])).default({}),
   pin: z.object({
-    lng: z.number().min(77.0).max(81.5),
-    lat: z.number().min(15.8).max(19.95),
+    lng: z.number().min(68).max(97.5),
+    lat: z.number().min(6).max(37.6),
   }),
   // Strictly saved to seller_draft_geom — NEVER boundary_geom
   seller_draft_geojson: GeoJsonPolygonSchema.nullable().optional(),
