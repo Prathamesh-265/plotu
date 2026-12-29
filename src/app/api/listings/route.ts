@@ -26,6 +26,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const actor = await requireAuth();
+    // SRS role matrix: staff who screen listings cannot post them
+    if (['verifier', 'admin'].includes(actor.role)) {
+      return NextResponse.json({ error: 'Verifier and admin accounts cannot create listings.' }, { status: 403 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = CreateListingSchema.safeParse(body);
     if (!parsed.success) {

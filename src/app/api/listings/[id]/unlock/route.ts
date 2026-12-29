@@ -51,14 +51,18 @@ export async function POST(
       return NextResponse.json({ error: 'Listing not found' }, { status: 404 });
     }
 
+    const owner = Array.isArray(listing.users) ? listing.users[0] : listing.users;
+    const sellerPhone = (owner as { phone_e164?: string } | null)?.phone_e164;
+    if (!sellerPhone) {
+      // Never invent a number, and do not use up the buyer's daily quota
+      return NextResponse.json({ error: 'This seller has no phone number on file yet.' }, { status: 409 });
+    }
+
     await admin.from('contact_unlocks').insert({
       listing_id: id,
       buyer_id: actor.userId,
     });
 
-    const ownerRecord = Array.isArray(listing.users) ? listing.users[0] : listing.users;
-    const sellerPhone =
-      (ownerRecord as { phone_e164?: string } | null)?.phone_e164 ?? '+919848000000';
     const waText = encodeURIComponent(
       `Hi, I saw your parcel ${listing.listing_code} (${listing.title_en}) on Plotu (plotu.in). Is it still available?`
     );

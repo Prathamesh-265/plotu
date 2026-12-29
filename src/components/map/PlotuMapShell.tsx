@@ -1,22 +1,16 @@
-"use client";
+'use client';
 
-import React, {
-  useMemo,
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-} from "react";
-import maplibregl from "maplibre-gl";
-import * as turf from "@turf/turf";
-import { Layers, Plus, Minus, Crosshair, RotateCcw } from "lucide-react";
-import { TopControlBar, type MapFilters } from "@/components/map/TopControlBar";
-import { PropertyDetailCard } from "@/components/property/PropertyDetailCard";
-import { ListLandModal } from "@/components/listing/ListLandModal";
-import { DICTIONARY, type Locale } from "@/lib/i18n/dictionary";
-import { formatInrCompact, formatPillLabel } from "@/lib/geo/units";
-import type { PublicListing, TelanganaLocationHit } from "@/lib/data/listings";
-import { findCorridor, isWithin1km, type Corridor } from "@/lib/geo/corridors";
+import React, { useMemo, useEffect, useRef, useState, useCallback } from 'react';
+import maplibregl from 'maplibre-gl';
+import * as turf from '@turf/turf';
+import { Layers, Plus, Minus, Crosshair, RotateCcw } from 'lucide-react';
+import { TopControlBar, type MapFilters } from '@/components/map/TopControlBar';
+import { PropertyDetailCard } from '@/components/property/PropertyDetailCard';
+import { ListLandModal } from '@/components/listing/ListLandModal';
+import { DICTIONARY, type Locale } from '@/lib/i18n/dictionary';
+import { formatInrCompact, formatPillLabel } from '@/lib/geo/units';
+import type { PublicListing, TelanganaLocationHit } from '@/lib/data/listings';
+import { findCorridor, isWithin1km, type Corridor } from '@/lib/geo/corridors';
 
 interface ViewportSummary {
   count: number;
@@ -40,38 +34,29 @@ const DEFAULT_ZOOM = 10.2;
 
 const STREET_STYLE: maplibregl.StyleSpecification = {
   version: 8,
-  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  // Required by any layer that draws text (the boundary watermark)
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {
     osm: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
       tileSize: 256,
-      attribution: "© OpenStreetMap contributors · Plotu GIS",
+      attribution: '© OpenStreetMap contributors · Plotu GIS',
     },
     satellite: {
-      type: "raster",
+      type: 'raster',
       tiles: [
         process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ||
-          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      attribution: "Imagery © Esri · Plotu GIS",
+      attribution: 'Imagery © Esri · Plotu GIS',
     },
   },
   layers: [
-    { id: "bg", type: "background", paint: { "background-color": "#F4F5F7" } },
-    {
-      id: "street-raster",
-      type: "raster",
-      source: "osm",
-      layout: { visibility: "visible" },
-    },
-    {
-      id: "sat-raster",
-      type: "raster",
-      source: "satellite",
-      layout: { visibility: "none" },
-    },
+    { id: 'bg', type: 'background', paint: { 'background-color': '#F4F5F7' } },
+    { id: 'street-raster', type: 'raster', source: 'osm', layout: { visibility: 'visible' } },
+    { id: 'sat-raster', type: 'raster', source: 'satellite', layout: { visibility: 'none' } },
   ],
 };
 
@@ -84,7 +69,7 @@ export function PlotuMapShell({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
 
-  const [locale, setLocale] = useState<Locale>("en");
+  const [locale, setLocale] = useState<Locale>('en');
   const [isSatellite, setIsSatellite] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [allListings, setListings] = useState<PublicListing[]>(initialListings);
@@ -95,19 +80,16 @@ export function PlotuMapShell({
       corridor
         ? allListings.filter(
             (l) =>
-              ["docs_screened_pass", "docs_screened_caution"].includes(
-                l.verification_status,
-              ) && isWithin1km(l.pin, corridor),
+              ['docs_screened_pass', 'docs_screened_caution'].includes(l.verification_status) &&
+              isWithin1km(l.pin, corridor)
           )
         : allListings,
-    [allListings, corridor],
+    [allListings, corridor]
   );
   const [summary, setSummary] = useState<ViewportSummary>({
     count: initialListings.length,
     screened_count: initialListings.filter((l) =>
-      ["docs_screened_pass", "docs_screened_caution"].includes(
-        l.verification_status,
-      ),
+      ['docs_screened_pass', 'docs_screened_caution'].includes(l.verification_status)
     ).length,
     min_price_total_inr: null,
     max_price_total_inr: null,
@@ -117,12 +99,10 @@ export function PlotuMapShell({
     max_price_per_sqyd_inr: null,
   });
   const [filters, setFilters] = useState<MapFilters>({
-    landType: "all",
+    landType: 'all',
     screenedOnly: false,
   });
-  const [selectedListing, setSelectedListing] = useState<PublicListing | null>(
-    null,
-  );
+  const [selectedListing, setSelectedListing] = useState<PublicListing | null>(null);
   const [showListModal, setShowListModal] = useState(false);
 
   const t = DICTIONARY[locale];
@@ -139,23 +119,14 @@ export function PlotuMapShell({
       zoom: String(Math.round(map.getZoom())),
       screenedOnly: String(filters.screenedOnly),
     });
-    if (filters.landType !== "all") params.set("landType", filters.landType);
-    if (filters.minPriceTotal)
-      params.set("minPriceTotal", String(filters.minPriceTotal));
-    if (filters.maxPriceTotal)
-      params.set("maxPriceTotal", String(filters.maxPriceTotal));
-    for (const key of [
-      "minPerAcre",
-      "maxPerAcre",
-      "minPerSqyd",
-      "maxPerSqyd",
-    ] as const) {
+    if (filters.landType !== 'all') params.set('landType', filters.landType);
+    if (filters.minPriceTotal) params.set('minPriceTotal', String(filters.minPriceTotal));
+    if (filters.maxPriceTotal) params.set('maxPriceTotal', String(filters.maxPriceTotal));
+    for (const key of ['minPerAcre', 'maxPerAcre', 'minPerSqyd', 'maxPerSqyd'] as const) {
       if (filters[key]) params.set(key, String(filters[key]));
     }
-    if (filters.minAreaSqyd)
-      params.set("minAreaSqyd", String(filters.minAreaSqyd));
-    if (filters.maxAreaSqyd)
-      params.set("maxAreaSqyd", String(filters.maxAreaSqyd));
+    if (filters.minAreaSqyd) params.set('minAreaSqyd', String(filters.minAreaSqyd));
+    if (filters.maxAreaSqyd) params.set('maxAreaSqyd', String(filters.maxAreaSqyd));
 
     try {
       const res = await fetch(`/api/listings/viewport?${params.toString()}`);
@@ -173,136 +144,129 @@ export function PlotuMapShell({
   }, [filters]);
 
   // Draw Cartographic Trust dual-stroke parcel polygon or 500m farm privacy circle
-  const renderSelectedBoundary = useCallback(
-    (listing: PublicListing | null) => {
-      const map = mapRef.current;
-      if (!map || !map.isStyleLoaded()) return;
+  const renderSelectedBoundary = useCallback((listing: PublicListing | null) => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
 
-      const sourceId = "plotu-selected-boundary";
-      const layerIds = [
-        "plotu-bnd-fill",
-        "plotu-bnd-casing",
-        "plotu-bnd-stroke",
-        "plotu-bnd-watermark",
-      ];
+    const sourceId = 'plotu-selected-boundary';
+    const layerIds = [
+      'plotu-bnd-fill',
+      'plotu-bnd-casing',
+      'plotu-bnd-stroke',
+      'plotu-bnd-watermark',
+    ];
 
-      for (const lid of layerIds) {
-        if (map.getLayer(lid)) map.removeLayer(lid);
+    for (const lid of layerIds) {
+      if (map.getLayer(lid)) map.removeLayer(lid);
+    }
+    if (map.getSource(sourceId)) map.removeSource(sourceId);
+
+    if (!listing) return;
+
+    let feature: GeoJSON.Feature<GeoJSON.Polygon>;
+    let fillColor = '#10B981';
+    let fillOpacity = 0.16;
+    let casingColor = '#FFFFFF';
+    let casingOpacity = 0.85;
+    let casingWidth = 4.5;
+    let strokeColor = '#10B981';
+    let strokeWidth = 2.5;
+    let dashArray: number[] | undefined = [3, 2];
+    let watermarkText = 'Indicative Screened Boundary — Verify via Physical FMB Survey';
+
+    if (listing.land_type === 'farm_land' && listing.farm_privacy_mode === 'approximate_500m') {
+      feature = turf.circle([listing.pin.lng, listing.pin.lat], 0.5, {
+        steps: 64,
+        units: 'kilometers',
+      });
+      fillColor = '#475569';
+      fillOpacity = 0.1;
+      casingColor = '#FFFFFF';
+      casingOpacity = 0.5;
+      casingWidth = 2.5;
+      strokeColor = '#475569';
+      strokeWidth = 1.5;
+      dashArray = [4, 3];
+      watermarkText = 'Approximate 500m Farm Privacy Zone';
+    } else if (listing.boundary_geojson) {
+      feature = {
+        type: 'Feature',
+        properties: { label: listing.listing_code },
+        geometry: listing.boundary_geojson,
+      };
+      if (listing.boundary_tier === 'seller_sketch') {
+        fillColor = '#F59E0B';
+        fillOpacity = 0.12;
+        casingColor = '#111827';
+        casingOpacity = 0.6;
+        casingWidth = 4;
+        strokeColor = '#F59E0B';
+        strokeWidth = 2;
+        dashArray = [1.5, 2];
+        watermarkText = 'Seller Rough Sketch — Unverified';
+      } else if (listing.boundary_tier === 'dgps_surveyed') {
+        fillColor = '#10B981';
+        fillOpacity = 0.18;
+        casingColor = '#FFFFFF';
+        casingOpacity = 0.95;
+        casingWidth = 5;
+        strokeColor = '#10B981';
+        strokeWidth = 3;
+        dashArray = undefined;
+        watermarkText = 'DGPS Surveyed Boundary';
       }
-      if (map.getSource(sourceId)) map.removeSource(sourceId);
+    } else {
+      return;
+    }
 
-      if (!listing) return;
+    map.addSource(sourceId, { type: 'geojson', data: feature });
 
-      let feature: GeoJSON.Feature<GeoJSON.Polygon>;
-      let fillColor = "#10B981";
-      let fillOpacity = 0.16;
-      let casingColor = "#FFFFFF";
-      let casingOpacity = 0.85;
-      let casingWidth = 4.5;
-      let strokeColor = "#10B981";
-      let strokeWidth = 2.5;
-      let dashArray: number[] | undefined = [3, 2];
-      let watermarkText =
-        "Indicative Screened Boundary — Verify via Physical FMB Survey";
+    map.addLayer({
+      id: 'plotu-bnd-fill',
+      type: 'fill',
+      source: sourceId,
+      paint: { 'fill-color': fillColor, 'fill-opacity': fillOpacity },
+    });
 
-      if (
-        listing.land_type === "farm_land" &&
-        listing.farm_privacy_mode === "approximate_500m"
-      ) {
-        feature = turf.circle([listing.pin.lng, listing.pin.lat], 0.5, {
-          steps: 64,
-          units: "kilometers",
-        });
-        fillColor = "#475569";
-        fillOpacity = 0.1;
-        casingColor = "#FFFFFF";
-        casingOpacity = 0.5;
-        casingWidth = 2.5;
-        strokeColor = "#475569";
-        strokeWidth = 1.5;
-        dashArray = [4, 3];
-        watermarkText = "Approximate 500m Farm Privacy Zone";
-      } else if (listing.boundary_geojson) {
-        feature = {
-          type: "Feature",
-          properties: { label: listing.listing_code },
-          geometry: listing.boundary_geojson,
-        };
-        if (listing.boundary_tier === "seller_sketch") {
-          fillColor = "#F59E0B";
-          fillOpacity = 0.12;
-          casingColor = "#111827";
-          casingOpacity = 0.6;
-          casingWidth = 4;
-          strokeColor = "#F59E0B";
-          strokeWidth = 2;
-          dashArray = [1.5, 2];
-          watermarkText = "Seller Rough Sketch — Unverified";
-        } else if (listing.boundary_tier === "dgps_surveyed") {
-          fillColor = "#10B981";
-          fillOpacity = 0.18;
-          casingColor = "#FFFFFF";
-          casingOpacity = 0.95;
-          casingWidth = 5;
-          strokeColor = "#10B981";
-          strokeWidth = 3;
-          dashArray = undefined;
-          watermarkText = "DGPS Surveyed Boundary";
-        }
-      } else {
-        return;
-      }
+    map.addLayer({
+      id: 'plotu-bnd-casing',
+      type: 'line',
+      source: sourceId,
+      paint: {
+        'line-color': casingColor,
+        'line-opacity': casingOpacity,
+        'line-width': casingWidth,
+      },
+    });
 
-      map.addSource(sourceId, { type: "geojson", data: feature });
+    map.addLayer({
+      id: 'plotu-bnd-stroke',
+      type: 'line',
+      source: sourceId,
+      paint: {
+        'line-color': strokeColor,
+        'line-width': strokeWidth,
+        ...(dashArray ? { 'line-dasharray': dashArray } : {}),
+      },
+    });
 
-      map.addLayer({
-        id: "plotu-bnd-fill",
-        type: "fill",
-        source: sourceId,
-        paint: { "fill-color": fillColor, "fill-opacity": fillOpacity },
-      });
-
-      map.addLayer({
-        id: "plotu-bnd-casing",
-        type: "line",
-        source: sourceId,
-        paint: {
-          "line-color": casingColor,
-          "line-opacity": casingOpacity,
-          "line-width": casingWidth,
-        },
-      });
-
-      map.addLayer({
-        id: "plotu-bnd-stroke",
-        type: "line",
-        source: sourceId,
-        paint: {
-          "line-color": strokeColor,
-          "line-width": strokeWidth,
-          ...(dashArray ? { "line-dasharray": dashArray } : {}),
-        },
-      });
-
-      map.addLayer({
-        id: "plotu-bnd-watermark",
-        type: "symbol",
-        source: sourceId,
-        layout: {
-          "text-field": watermarkText,
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 11,
-          "text-max-width": 20,
-        },
-        paint: {
-          "text-color": "#111827",
-          "text-halo-color": "#FFFFFF",
-          "text-halo-width": 1.5,
-        },
-      });
-    },
-    [],
-  );
+    map.addLayer({
+      id: 'plotu-bnd-watermark',
+      type: 'symbol',
+      source: sourceId,
+      layout: {
+        'text-field': watermarkText,
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 11,
+        'text-max-width': 20,
+      },
+      paint: {
+        'text-color': '#111827',
+        'text-halo-color': '#FFFFFF',
+        'text-halo-width': 1.5,
+      },
+    });
+  }, []);
 
   // Initialize MapLibre GL JS
   useEffect(() => {
@@ -321,11 +285,11 @@ export function PlotuMapShell({
 
     mapRef.current = map;
 
-    map.on("load", () => {
+    map.on('load', () => {
       fetchViewport();
     });
 
-    map.on("moveend", () => {
+    map.on('moveend', () => {
       setZoom(map.getZoom());
       fetchViewport();
     });
@@ -346,32 +310,24 @@ export function PlotuMapShell({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
-    map.setLayoutProperty(
-      "sat-raster",
-      "visibility",
-      isSatellite ? "visible" : "none",
-    );
-    map.setLayoutProperty(
-      "street-raster",
-      "visibility",
-      isSatellite ? "none" : "visible",
-    );
+    map.setLayoutProperty('sat-raster', 'visibility', isSatellite ? 'visible' : 'none');
+    map.setLayoutProperty('street-raster', 'visibility', isSatellite ? 'none' : 'visible');
   }, [isSatellite]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !corridor) return;
-    map.addSource("corridor", { type: "geojson", data: corridor });
+    map.addSource('corridor', { type: 'geojson', data: corridor });
     map.addLayer({
-      id: "corridor-line",
-      type: "line",
-      source: "corridor",
-      paint: { "line-color": "#F59E0B", "line-width": 6, "line-opacity": 0.75 },
+      id: 'corridor-line',
+      type: 'line',
+      source: 'corridor',
+      paint: { 'line-color': '#F59E0B', 'line-width': 6, 'line-opacity': 0.75 },
     });
     return () => {
       if (mapRef.current !== map) return;
-      map.removeLayer("corridor-line");
-      map.removeSource("corridor");
+      map.removeLayer('corridor-line');
+      map.removeSource('corridor');
     };
   }, [corridor]);
 
@@ -396,10 +352,10 @@ export function PlotuMapShell({
       byCorridor.forEach((items, corridorName) => {
         const avgLng = items.reduce((s, i) => s + i.pin.lng, 0) / items.length;
         const avgLat = items.reduce((s, i) => s + i.pin.lat, 0) / items.length;
-        const el = document.createElement("button");
-        el.type = "button";
+        const el = document.createElement('button');
+        el.type = 'button';
         el.className =
-          "rounded-full bg-[#111827] text-white px-3 py-1.5 text-xs font-semibold shadow-pill border border-white/80 hover:scale-105 transition-transform tabular-nums";
+          'rounded-full bg-[#111827] text-white px-3 py-1.5 text-xs font-semibold shadow-pill border border-white/80 hover:scale-105 transition-transform tabular-nums';
         el.textContent = `${corridorName} · ${items.length}`;
         el.onclick = () => {
           map.flyTo({ center: [avgLng, avgLat], zoom: 13.8, duration: 750 });
@@ -415,28 +371,28 @@ export function PlotuMapShell({
     // Zoom 12.2+: Individual Farm pills & Open Plot / Venture pills
     for (const listing of listings) {
       const isSelected = selectedListing?.id === listing.id;
-      const el = document.createElement("button");
-      el.type = "button";
+      const el = document.createElement('button');
+      el.type = 'button';
 
       const dotColor =
-        listing.verification_status === "docs_screened_blocker"
-          ? "#B91C1C"
-          : listing.land_type === "farm_land"
-            ? "#15803D"
-            : "#1D4ED8";
+        listing.verification_status === 'docs_screened_blocker'
+          ? '#B91C1C'
+          : listing.land_type === 'farm_land'
+          ? '#15803D'
+          : '#1D4ED8';
 
       el.className = isSelected
-        ? "flex items-center gap-1.5 rounded-full bg-[#111827] text-white px-3 py-1.5 text-xs font-semibold shadow-floating border border-[#111827] scale-105 transition-all tabular-nums z-20"
-        : "flex items-center gap-1.5 rounded-full bg-white text-[#111827] px-2.5 py-1 text-[11px] font-semibold shadow-pill border border-[#E2E8F0] hover:border-[#111827] transition-all tabular-nums";
+        ? 'flex items-center gap-1.5 rounded-full bg-[#111827] text-white px-3 py-1.5 text-xs font-semibold shadow-floating border border-[#111827] scale-105 transition-all tabular-nums z-20'
+        : 'flex items-center gap-1.5 rounded-full bg-white text-[#111827] px-2.5 py-1 text-[11px] font-semibold shadow-pill border border-[#E2E8F0] hover:border-[#111827] transition-all tabular-nums';
 
-      const dot = document.createElement("span");
-      dot.style.width = "7px";
-      dot.style.height = "7px";
-      dot.style.borderRadius = "9999px";
-      dot.style.backgroundColor = isSelected ? "#10B981" : dotColor;
+      const dot = document.createElement('span');
+      dot.style.width = '7px';
+      dot.style.height = '7px';
+      dot.style.borderRadius = '9999px';
+      dot.style.backgroundColor = isSelected ? '#10B981' : dotColor;
       el.appendChild(dot);
 
-      const label = document.createElement("span");
+      const label = document.createElement('span');
       label.textContent =
         zoom < 15.5 && listing.venture_name
           ? `${listing.venture_name} · ${formatInrCompact(listing.price_per_sqyd_inr)}/Yd`
@@ -447,10 +403,7 @@ export function PlotuMapShell({
         setSelectedListing(listing);
         map.flyTo({
           center: [listing.pin.lng, listing.pin.lat],
-          zoom: Math.max(
-            map.getZoom(),
-            listing.land_type === "open_plot" ? 17.2 : 15.5,
-          ),
+          zoom: Math.max(map.getZoom(), listing.land_type === 'open_plot' ? 17.2 : 15.5),
           duration: 700,
         });
       };
@@ -467,7 +420,7 @@ export function PlotuMapShell({
   }, [selectedListing, renderSelectedBoundary]);
 
   const hasActiveFilters =
-    filters.landType !== "all" ||
+    filters.landType !== 'all' ||
     Boolean(filters.minPriceTotal) ||
     Boolean(filters.maxPriceTotal) ||
     Boolean(filters.minPerAcre) ||
@@ -486,7 +439,7 @@ export function PlotuMapShell({
       {/* Top Floating Control Row */}
       <TopControlBar
         locale={locale}
-        onToggleLocale={() => setLocale((l) => (l === "en" ? "te" : "en"))}
+        onToggleLocale={() => setLocale((l) => (l === 'en' ? 'te' : 'en'))}
         filters={filters}
         onChangeFilters={setFilters}
         onSelectLocation={(loc: TelanganaLocationHit) => {
@@ -508,8 +461,7 @@ export function PlotuMapShell({
           onClick={() => setCorridor(null)}
           className="absolute left-1/2 top-20 z-20 -translate-x-1/2 rounded-full plotu-floating px-4 py-2 text-xs font-semibold text-[#111827]"
         >
-          {corridor.properties.name}: {listings.length} screened within 1 km ·
-          Clear ✕
+          {corridor.properties.name}: {listings.length} screened within 1 km · Clear ✕
         </button>
       )}
 
@@ -520,17 +472,13 @@ export function PlotuMapShell({
           locale={locale}
           corridorRange={{
             minInr:
-              selectedListing.land_type === "farm_land"
-                ? (summary.min_price_per_acre_inr ??
-                  selectedListing.price_per_acre_inr * 0.8)
-                : (summary.min_price_per_sqyd_inr ??
-                  selectedListing.price_per_sqyd_inr * 0.8),
+              selectedListing.land_type === 'farm_land'
+                ? summary.min_price_per_acre_inr ?? selectedListing.price_per_acre_inr * 0.8
+                : summary.min_price_per_sqyd_inr ?? selectedListing.price_per_sqyd_inr * 0.8,
             maxInr:
-              selectedListing.land_type === "farm_land"
-                ? (summary.max_price_per_acre_inr ??
-                  selectedListing.price_per_acre_inr * 1.25)
-                : (summary.max_price_per_sqyd_inr ??
-                  selectedListing.price_per_sqyd_inr * 1.25),
+              selectedListing.land_type === 'farm_land'
+                ? summary.max_price_per_acre_inr ?? selectedListing.price_per_acre_inr * 1.25
+                : summary.max_price_per_sqyd_inr ?? selectedListing.price_per_sqyd_inr * 1.25,
           }}
           onClose={() => setSelectedListing(null)}
         />
@@ -552,14 +500,12 @@ export function PlotuMapShell({
       <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full plotu-floating px-4 py-2 text-xs text-[#111827] tabular-nums max-w-[92vw]">
         <span className="font-semibold">{summary.count} parcels</span>
         <span className="text-[#CBD5E1]">|</span>
-        <span className="text-[#047857] font-medium">
-          {summary.screened_count} screened ✓
-        </span>
+        <span className="text-[#047857] font-medium">{summary.screened_count} screened ✓</span>
         {summary.min_price_total_inr && summary.max_price_total_inr && (
           <>
             <span className="hidden sm:inline text-[#CBD5E1]">|</span>
             <span className="hidden sm:inline text-[#475569]">
-              {formatInrCompact(summary.min_price_total_inr)} –{" "}
+              {formatInrCompact(summary.min_price_total_inr)} –{' '}
               {formatInrCompact(summary.max_price_total_inr)}
             </span>
           </>
@@ -567,7 +513,7 @@ export function PlotuMapShell({
         {hasActiveFilters && (
           <button
             type="button"
-            onClick={() => setFilters({ landType: "all", screenedOnly: false })}
+            onClick={() => setFilters({ landType: 'all', screenedOnly: false })}
             className="ml-1 flex items-center gap-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-[11px] font-medium text-[#111827] hover:bg-[#E2E8F0]"
           >
             <RotateCcw className="h-3 w-3" />
@@ -599,11 +545,7 @@ export function PlotuMapShell({
         <button
           type="button"
           onClick={() =>
-            mapRef.current?.flyTo({
-              center: DEFAULT_CENTER,
-              zoom: DEFAULT_ZOOM,
-              duration: 700,
-            })
+            mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 700 })
           }
           className="rounded-xl plotu-floating p-2.5 text-[#111827] hover:bg-[#F8FAFC]"
           aria-label="Recenter Telangana"

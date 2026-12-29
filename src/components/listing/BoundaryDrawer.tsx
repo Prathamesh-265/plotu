@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { combineFixes, type Fix } from '@/lib/geo/gps';
 import maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { Undo2, Trash2, Square, PenTool, MousePointerClick, AlertTriangle } from 'lucide-react';
@@ -31,6 +32,7 @@ const SAT_STYLE: maplibregl.StyleSpecification = {
           'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
+      maxzoom: 18, // upscale beyond this instead of requesting missing imagery
     },
   },
   layers: [{ id: 'sat-layer', type: 'raster', source: 'sat' }],
@@ -62,6 +64,52 @@ export function BoundaryDrawer({
     return [];
   });
   const [rotationDeg, setRotationDeg] = useState(0);
+  const [mapReady, setMapReady] = useState(0);
+  const [gps, setGps] = useState<{ lng: number; lat: number; accuracy: number } | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const markerRef = useRef<maplibregl.Marker | null>(null);
+  const watchRef = useRef<number | null>(null);
+  const pinChangeRef = useRef(onPinChange);
+  useEffect(() => {
+    pinChangeRef.current = onPinChange;
+  });
+
+  const stopGps = useCallback(() => {
+    if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current);
+    watchRef.current = null;
+  }, []);
+  useEffect(() => stopGps, [stopGps]);
+
+  // Watch for a few seconds and keep the most precise fix; the first one is often coarse
+  const locate = () => {
+    if (!navigator.geolocation) return setGpsStatus('This device cannot share its location.');
+    stopGps();
+    setGps(null);
+    setGpsStatus('Finding you… stand still in the open for 20 seconds.');
+    const fixes: Fix[] = [];
+    watchRef.current = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        fixes.push({ lng: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy });
+        const fix = combineFixes(fixes);
+        setGps(fix);
+        setGpsStatus(null);
+        pinChangeRef.current({ lng: fix.lng, lat: fix.lat });
+        mapRef.current?.flyTo({ center: [fix.lng, fix.lat], zoom: 18 });
+        // Stop once there are enough readings to average a precise position
+        if (fix.accuracy <= 8 && fixes.length >= 5) stopGps();
+      },
+      (err) => {
+        stopGps();
+        setGpsStatus(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location is blocked. Allow it in your browser settings.'
+            : 'Could not get your location. Drag the pin instead.'
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+    );
+    setTimeout(stopGps, 20000);
+  };
   const [kinkError, setKinkError] = useState<string | null>(null);
   const [drawnSqyd, setDrawnSqyd] = useState<number | null>(null);
   const [edgeLengthsFt, setEdgeLengthsFt] = useState<number[]>([]);
@@ -129,7 +177,7 @@ export function BoundaryDrawer({
     }
     setEdgeLengthsFt(edges);
     onChangeRef.current(poly.geometry, sqyd);
-  }, [vertices]);
+  }, [vertices, mapReady]);
 
   // Initialize MapLibre Satellite Canvas
   useEffect(() => {
@@ -145,10 +193,11 @@ export function BoundaryDrawer({
     const pinMarker = new maplibregl.Marker({ color: '#111827', draggable: true })
       .setLngLat([pin.lng, pin.lat])
       .addTo(map);
+    markerRef.current = pinMarker;
 
     pinMarker.on('dragend', () => {
       const ll = pinMarker.getLngLat();
-      onPinChange({ lng: Number(ll.lng.toFixed(6)), lat: Number(ll.lat.toFixed(6)) });
+      pinChangeRef.current({ lng: Number(ll.lng.toFixed(6)), lat: Number(ll.lat.toFixed(6)) });
     });
 
     map.on('load', () => {
@@ -194,13 +243,20 @@ export function BoundaryDrawer({
         paint: { 'line-color': '#F59E0B', 'line-width': 2, 'line-dasharray': [1.5, 2] },
       });
     });
+    map.on('load', () => setMapReady((n) => n + 1));
 
     return () => {
       handlesRef.current.forEach((h) => h.remove());
       map.remove();
       mapRef.current = null;
     };
-  }, [guidePolygon, landType, onPinChange, pin.lat, pin.lng]);
+    // The pin is synced below; rebuilding the map on every move would wipe the drawing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guidePolygon, landType]);
+
+  useEffect(() => {
+    markerRef.current?.setLngLat([pin.lng, pin.lat]);
+  }, [pin.lng, pin.lat]);
 
   // Attach click & freehand listeners based on active DrawMode
   useEffect(() => {
@@ -299,7 +355,7 @@ export function BoundaryDrawer({
         src.setData({ type: 'FeatureCollection', features: [] });
       }
     }
-  }, [vertices]);
+  }, [vertices, mapReady]);
 
   const variancePct =
     drawnSqyd && declaredAreaSqyd > 0
@@ -308,6 +364,28 @@ export function BoundaryDrawer({
 
   return (
     <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <button type="button" onClick={locate} className="rounded-lg bg-[#111827] px-3 py-1.5 font-semibold text-white">
+          Use my live location
+        </button>
+        {gps && mode === 'tap_corners' && (
+          <button
+            type="button"
+            disabled={gps.accuracy > 25}
+            onClick={() => setVertices((v) => [...v, [gps.lng, gps.lat]])}
+            className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 font-semibold text-[#111827] disabled:opacity-50"
+          >
+            Add corner where I stand
+          </button>
+        )}
+        <span role="status" className={gps && gps.accuracy > 25 ? 'text-[#B45309]' : 'text-[#475569]'}>
+          {gpsStatus ??
+            (gps
+              ? `Accurate to about ${gps.accuracy} m${gps.accuracy > 25 ? '. Too rough for a corner; try again outdoors.' : '. At each corner, tap “Use my live location” first.'}`
+              : '')}
+        </span>
+      </div>
+
       {/* Mode Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 text-[11px] font-medium">
