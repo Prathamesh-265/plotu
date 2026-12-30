@@ -47,7 +47,7 @@ export async function verifyTurnstileToken(token: string, remoteIp?: string): Pr
 /**
  * Enforces anti-OTP pumping rules:
  * - 60-second resend cooldown per phone
- * - Max 5 OTPs per 24 hours per phone OR per IP
+ * - Max 5 OTPs per 24 hours per phone OR per IP (OTP_DAILY_LIMIT overrides it for testing)
  */
 export async function checkAndRecordOtpRateLimit(
   phoneE164: string,
@@ -58,6 +58,7 @@ export async function checkAndRecordOtpRateLimit(
   const ipHash = hashIdentifier(clientIp);
   const now = Date.now();
   const since24h = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const dailyLimit = Number(process.env.OTP_DAILY_LIMIT) || 5;
 
   const { data: recentPhone } = await admin
     .from('otp_rate_limits')
@@ -67,8 +68,8 @@ export async function checkAndRecordOtpRateLimit(
     .order('requested_at', { ascending: false });
 
   const phoneRows = recentPhone ?? [];
-  if (phoneRows.length >= 5) {
-    return { allowed: false, reason: 'Daily OTP limit (5/day) reached for this phone number.' };
+  if (phoneRows.length >= dailyLimit) {
+    return { allowed: false, reason: `Daily OTP limit (${dailyLimit}/day) reached for this phone number.` };
   }
 
   const latest = phoneRows[0]?.requested_at;
@@ -89,8 +90,8 @@ export async function checkAndRecordOtpRateLimit(
     .eq('ip_hash', ipHash)
     .gte('requested_at', since24h);
 
-  if ((ipCount ?? 0) >= 5) {
-    return { allowed: false, reason: 'Daily OTP limit (5/day) reached for your network.' };
+  if ((ipCount ?? 0) >= dailyLimit) {
+    return { allowed: false, reason: `Daily OTP limit (${dailyLimit}/day) reached for your network.` };
   }
 
   await admin.from('otp_rate_limits').insert({ phone_hash: phoneHash, ip_hash: ipHash });
