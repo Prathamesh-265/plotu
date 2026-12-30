@@ -40,6 +40,19 @@ export async function POST(request: NextRequest) {
     }
 
     const input = parsed.data;
+
+    // Screening checks Telangana records only, so do not charge for land elsewhere
+    const { lng, lat } = input.pin;
+    if (
+      process.env.PAID_SCREENING_ALL_INDIA !== 'true' &&
+      input.service_code !== 'tier_1_free' &&
+      (lng < 77.2 || lng > 81.4 || lat < 15.8 || lat > 19.95)
+    ) {
+      return NextResponse.json(
+        { error: 'Paid screening is available in Telangana only. Choose the free listing.' },
+        { status: 400 }
+      );
+    }
     const listingCode = generateListingCode();
     const slug = slugify(input.title_en, listingCode);
 

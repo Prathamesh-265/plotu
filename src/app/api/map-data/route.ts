@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkSlidingRateLimit } from '@/lib/security/rate-limit';
 
 // Real roads, road projects, water and industrial areas from OpenStreetMap (Overpass API)
 export async function GET(req: NextRequest) {
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+  if (!checkSlidingRateLimit(`mapdata:${ip}`, 30, 60_000).allowed) {
+    return NextResponse.json({ error: 'Too many requests. Wait a minute.' }, { status: 429 });
+  }
   const [w = NaN, s = NaN, e = NaN, n = NaN] = (req.nextUrl.searchParams.get('bbox') ?? '').split(',').map(Number);
   if (!(e - w > 0 && e - w <= 0.8 && n - s > 0 && n - s <= 0.8)) {
     return NextResponse.json({ error: 'Zoom in more' }, { status: 400 });

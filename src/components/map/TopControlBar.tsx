@@ -113,6 +113,25 @@ export function TopControlBar({ lang, onChangeLang, filters, onChangeFilters, on
             <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-72 space-y-3 rounded-2xl plotu-floating p-3">
               {range(price!, PRICES, 'minPriceTotal', 'maxPriceTotal')}
               {range(size!, SIZES, 'minAreaSqyd', 'maxAreaSqyd')}
+              <div className="grid grid-cols-2 gap-1.5">
+                {([
+                  ['minPerAcre', 'Min ₹ lakh / acre', 100_000],
+                  ['maxPerAcre', 'Max ₹ lakh / acre', 100_000],
+                  ['minPerSqyd', 'Min ₹ / sq yd', 1],
+                  ['maxPerSqyd', 'Max ₹ / sq yd', 1],
+                ] as const).map(([key, label, scale]) => (
+                  <label key={key} className="text-[11px] text-[#475569]">
+                    {label}
+                    <input
+                      type="number"
+                      min={0}
+                      value={filters[key] ? filters[key] / scale : ''}
+                      onChange={(e) => onChangeFilters({ ...filters, [key]: Math.round(Number(e.target.value) * scale) || undefined })}
+                      className="mt-1 w-full rounded-lg border border-[#E2E8F0] px-2 py-1 text-xs"
+                    />
+                  </label>
+                ))}
+              </div>
               <label className="flex items-center gap-2 text-xs text-[#111827]">
                 <input type="checkbox" checked={!!filters.screenedOnly} onChange={(e) => onChangeFilters({ ...filters, screenedOnly: e.target.checked })} />
                 {verified}
