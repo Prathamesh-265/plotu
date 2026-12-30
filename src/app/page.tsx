@@ -1,4 +1,5 @@
 import React from 'react';
+import { redirect } from 'next/navigation';
 import { PlotuMapShell } from '@/components/map/PlotuMapShell';
 import { FALLBACK_LISTINGS, type PublicListing } from '@/lib/data/listings';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -33,6 +34,9 @@ export default async function HomePage() {
       // Fallback to local Telangana seed set
     }
   }
+
+  // Set REQUIRE_LOGIN=true in Render to show the map only after sign-in
+  if (process.env.REQUIRE_LOGIN === 'true' && !signedIn) redirect('/login');
 
   return (
     <PlotuMapShell

@@ -1,0 +1,15 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappls test</title>
+<style>html,body,#map{margin:0;height:100%}</style>
+<div id="map">Add ?key=YOUR_MAPPLS_KEY to the address</div>
+<script>
+  const key = new URLSearchParams(location.search).get('key');
+  if (key) {
+    const s = document.createElement('script');
+    s.src = 'https://sdk.mappls.com/map/sdk/web?v=3.0&access_token=' + encodeURIComponent(key);
+    s.onload = () => { document.getElementById('map').textContent = ''; new mappls.Map('map', { center: { lat: 22.5, lng: 79 }, zoom: 4 }); };
+    s.onerror = () => { document.getElementById('map').textContent = 'Mappls did not load. Check the key.'; };
+    document.head.appendChild(s);
+  }
+</script>

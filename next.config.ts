@@ -6,7 +6,8 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 
 const ContentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://checkout.razorpay.com",
+  // The local dev server (without Turbopack) needs eval; the live site does not
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com https://checkout.razorpay.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   `img-src 'self' data: blob: ${supabaseHost} https://tiles.openfreemap.org https://server.arcgisonline.com https://tile.openstreetmap.org`,
@@ -56,6 +57,11 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      // Test page only: allow the Mappls map to load (the last matching rule wins)
+      {
+        source: '/mappls-test.html',
+        headers: [{ key: 'Content-Security-Policy', value: "default-src 'self' https://*.mappls.com; script-src 'unsafe-inline' 'unsafe-eval' blob: https://*.mappls.com; style-src 'unsafe-inline' https:; img-src data: blob: https:; connect-src https://*.mappls.com; font-src data: https:; worker-src blob:" }],
       },
     ];
   },

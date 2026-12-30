@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+// Real roads, road projects, water and industrial areas from OpenStreetMap (Overpass API)
+export async function GET(req: NextRequest) {
+  const [w = NaN, s = NaN, e = NaN, n = NaN] = (req.nextUrl.searchParams.get('bbox') ?? '').split(',').map(Number);
+  if (!(e - w > 0 && e - w <= 0.8 && n - s > 0 && n - s <= 0.8)) {
+    return NextResponse.json({ error: 'Zoom in more' }, { status: 400 });
+  }
+  const box = [s, w, n, e].map((v) => v.toFixed(2)).join(',');
+  const query = `[out:json][timeout:20];(way["natural"="water"](${box});way["landuse"="industrial"](${box});way["highway"~"^(motorway|trunk|construction|proposed)$"](${box}););out geom 1500;`;
+  try {
+    const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`, {
+      headers: { 'User-Agent': 'plotu (https://plotu.onrender.com)' },
+      signal: AbortSignal.timeout(25000),
+      next: { revalidate: 86400 },
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const { elements = [] } = await res.json();
+    const features = elements
+      .filter((e: any) => e.geometry?.length > 1)
+      .map((e: any) => {
+        const t = e.tags ?? {};
+        const line = e.geometry.map((p: any) => [p.lon, p.lat]);
+        const project = t.highway === 'construction' || t.highway === 'proposed';
+        const layer = t.highway ? (project ? 'project' : 'road') : t.natural === 'water' ? 'water' : 'industrial';
+        const closed = !t.highway && line.length > 3 && String(line[0]) === String(line[line.length - 1]);
+        return {
+          type: 'Feature',
+          properties: {
+            layer,
+            ...(t.highway && { road_class: t.highway }),
+            name: t.name ?? t.ref ?? 'Unnamed',
+            ...(t.ref && { route: t.ref }),
+            ...(t.lanes && { lanes: t.lanes }),
+            ...(project && { status: t.highway }),
+            source: 'OpenStreetMap',
+          },
+          geometry: closed ? { type: 'Polygon', coordinates: [line] } : { type: 'LineString', coordinates: line },
+        };
+      });
+    return NextResponse.json({ type: 'FeatureCollection', features });
+  } catch {
+    return NextResponse.json({ error: 'Map data is busy, try again' }, { status: 502 });
+  }
+}

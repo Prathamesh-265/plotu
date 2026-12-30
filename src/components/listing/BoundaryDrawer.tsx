@@ -50,6 +50,7 @@ export function BoundaryDrawer({
   guidePolygon = null,
   varianceThresholdPct = 15,
 }: BoundaryDrawerProps) {
+  const [full, setFull] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const handlesRef = useRef<maplibregl.Marker[]>([]);
@@ -467,7 +468,10 @@ export function BoundaryDrawer({
       )}
 
       {/* MapLibre Satellite Canvas */}
-      <div className="relative h-64 w-full overflow-hidden rounded-xl border border-[#E2E8F0]">
+      <div className={full ? 'fixed inset-0 z-50 bg-white' : 'relative h-64 w-full overflow-hidden rounded-xl border border-[#E2E8F0]'}>
+        <button type="button" onClick={() => setFull(!full)} className="absolute bottom-8 left-2 z-10 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#111827] shadow">
+          {full ? 'Done' : 'Full screen'}
+        </button>
         <div ref={containerRef} className="h-full w-full" />
         <div className="pointer-events-none absolute top-2 left-2 rounded-lg bg-[#111827]/85 px-2.5 py-1 text-[10px] font-medium text-white tabular-nums">
           Pin: {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}

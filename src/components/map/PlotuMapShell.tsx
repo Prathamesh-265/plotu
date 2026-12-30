@@ -6,6 +6,7 @@ import * as turf from '@turf/turf';
 import { Layers, Plus, Minus, Crosshair, RotateCcw } from 'lucide-react';
 import { TopControlBar, type MapFilters } from '@/components/map/TopControlBar';
 import { PropertyDetailCard } from '@/components/property/PropertyDetailCard';
+import { MapLayers } from '@/components/map/MapLayers';
 import { ListLandModal } from '@/components/listing/ListLandModal';
 import { DICTIONARY, type Locale } from '@/lib/i18n/dictionary';
 import type { Lang } from '@/lib/i18n/languages';
@@ -108,6 +109,8 @@ export function PlotuMapShell({
   const [showListModal, setShowListModal] = useState(false);
 
   const t = DICTIONARY[locale];
+  const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
+  const fetchRef = useRef<() => void>(() => {});
 
   const fetchViewport = useCallback(async () => {
     const map = mapRef.current;
@@ -289,12 +292,13 @@ export function PlotuMapShell({
     mapRef.current = map;
 
     map.on('load', () => {
-      fetchViewport();
+      setReadyMap(map);
+      fetchRef.current();
     });
 
     map.on('moveend', () => {
       setZoom(map.getZoom());
-      fetchViewport();
+      fetchRef.current();
     });
 
     return () => {
@@ -302,10 +306,11 @@ export function PlotuMapShell({
       map.remove();
       mapRef.current = null;
     };
-  }, [fetchViewport]);
+  }, []);
 
   // Refetch when filters change
   useEffect(() => {
+    fetchRef.current = fetchViewport;
     fetchViewport();
   }, [fetchViewport]);
 
@@ -467,6 +472,8 @@ export function PlotuMapShell({
           {corridor.properties.name}: {listings.length} screened within 1 km · Clear ✕
         </button>
       )}
+
+      {readyMap && <MapLayers map={readyMap} canUpload={canAccessVerifier} />}
 
       {/* Floating Property Detail Card */}
       {selectedListing && (
