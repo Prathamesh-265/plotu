@@ -31,36 +31,15 @@ interface PlotuMapShellProps {
   signedIn?: boolean;
 }
 
-const DEFAULT_CENTER: [number, number] = [79, 22.5]; // India
 const DEFAULT_ZOOM = 4.2;
 
-const STREET_STYLE: maplibregl.StyleSpecification = {
-  version: 8,
-  // Required by any layer that draws text (the boundary watermark)
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors · Plotu GIS',
-    },
-    satellite: {
-      type: 'raster',
-      tiles: [
-        process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ||
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      attribution: 'Imagery © Esri · Plotu GIS',
-    },
-  },
-  layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#F4F5F7' } },
-    { id: 'street-raster', type: 'raster', source: 'osm', layout: { visibility: 'visible' } },
-    { id: 'sat-raster', type: 'raster', source: 'satellite', layout: { visibility: 'none' } },
-  ],
-};
+// Vector street map. Its own border lines are removed and India's outline is drawn from /india.geojson
+const STREET_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const SATELLITE_URL =
+  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ||
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const INDIA_BOUNDS: [[number, number], [number, number]] = [[68, 6.5], [97.5, 37.5]]; // Kanyakumari to Ladakh
+const FIT = { padding: { top: 90, bottom: 70, left: 20, right: 20 } };
 
 export function PlotuMapShell({
   initialListings,
@@ -117,10 +96,10 @@ export function PlotuMapShell({
     if (!map) return;
     const b = map.getBounds();
     const params = new URLSearchParams({
-      minLng: b.getWest().toFixed(5),
-      minLat: b.getSouth().toFixed(5),
-      maxLng: b.getEast().toFixed(5),
-      maxLat: b.getNorth().toFixed(5),
+      minLng: Math.max(50, b.getWest()).toFixed(5),
+      minLat: Math.max(-5, b.getSouth()).toFixed(5),
+      maxLng: Math.min(115, b.getEast()).toFixed(5),
+      maxLat: Math.min(47, b.getNorth()).toFixed(5),
       zoom: String(Math.round(map.getZoom())),
       screenedOnly: String(filters.screenedOnly),
     });
@@ -280,18 +259,29 @@ export function PlotuMapShell({
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: STREET_STYLE,
-      center: DEFAULT_CENTER,
-      zoom: DEFAULT_ZOOM,
-      minZoom: 3,
-      maxBounds: [
-        [55, 0],
-        [110, 42],
-      ],
+      bounds: INDIA_BOUNDS,
+      fitBoundsOptions: FIT,
+      minZoom: 2.5,
     });
 
     mapRef.current = map;
 
     map.on('load', () => {
+      for (const layer of map.getStyle().layers) {
+        if ('source-layer' in layer && layer['source-layer'] === 'boundary') map.removeLayer(layer.id);
+      }
+      map.addSource('satellite', { type: 'raster', tiles: [SATELLITE_URL], tileSize: 256, attribution: 'Imagery © Esri' });
+      map.addLayer({ id: 'sat-raster', type: 'raster', source: 'satellite', layout: { visibility: 'none' } });
+      map.addSource('india', { type: 'geojson', data: '/india.geojson', attribution: 'Boundaries: DataMeet (CC BY 4.0)' });
+      map.addLayer({
+        id: 'india-lines',
+        type: 'line',
+        source: 'india',
+        paint: {
+          'line-color': ['match', ['get', 'kind'], 'country', '#374151', '#9CA3AF'],
+          'line-width': ['match', ['get', 'kind'], 'country', 1.8, 0.7],
+        },
+      });
       setReadyMap(map);
       fetchRef.current();
     });
@@ -317,9 +307,8 @@ export function PlotuMapShell({
   // Toggle Satellite/Hybrid basemap
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !map.getLayer('sat-raster')) return;
     map.setLayoutProperty('sat-raster', 'visibility', isSatellite ? 'visible' : 'none');
-    map.setLayoutProperty('street-raster', 'visibility', isSatellite ? 'none' : 'visible');
   }, [isSatellite]);
 
   useEffect(() => {
@@ -555,7 +544,7 @@ export function PlotuMapShell({
         <button
           type="button"
           onClick={() =>
-            mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 700 })
+            mapRef.current?.fitBounds(INDIA_BOUNDS, { ...FIT, duration: 700 })
           }
           className="rounded-xl plotu-floating p-2.5 text-[#111827] hover:bg-[#F8FAFC]"
           aria-label="Recenter India"
