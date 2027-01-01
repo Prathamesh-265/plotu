@@ -322,6 +322,9 @@ export function LoginClient() {
                     placeholder="••••••••••"
                     className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#111827]"
                   />
+                  <Link href="/login/reset" className="mt-1 block text-right text-xs text-[#475569] underline">
+                    Forgot password?
+                  </Link>
                 </div>
               )}
 
