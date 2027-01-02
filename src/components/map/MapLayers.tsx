@@ -7,10 +7,8 @@ import * as turf from '@turf/turf';
 const KINDS = {
   project: ['Upcoming projects', '#DC2626'],
   road: ['Roads', '#EA580C'],
-  company: ['Companies', '#7C3AED'],
   industrial: ['Industrial areas', '#A21CAF'],
   water: ['Water bodies', '#0369A1'],
-  buffer: ['Buffer / restricted', '#0EA5E9'],
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -28,10 +26,14 @@ const BASE: any = {
 export function MapLayers({ map, canUpload }: { map: maplibregl.Map; canUpload: boolean }) {
   const [data, setData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState<Kind[]>([]);
+  const [hidden, setHidden] = useState<Kind[]>(Object.keys(KINDS) as Kind[]);
   const [warning, setWarning] = useState('');
 
   const uploaded = useRef(false);
+  const [near, setNear] = useState('');
+  const [retry, setRetry] = useState(0);
+  // Nothing is downloaded until a layer is ticked
+  const active = hidden.length < Object.keys(KINDS).length;
   const [text, setText] = useState('');
   const [status, setStatus] = useState('all');
   const [views, setViews] = useState<{ name: string; center: [number, number]; zoom: number }[]>([]);
@@ -51,20 +53,23 @@ export function MapLayers({ map, canUpload }: { map: maplibregl.Map; canUpload: 
     let ctrl: AbortController | undefined;
     const load = async () => {
       if (uploaded.current) return;
+      setWarning('');
       ctrl?.abort();
       ctrl = new AbortController();
-      if (map.getZoom() < 11) { setData(empty); return; }
+      if (!active) { setData(empty); return; }
+      if (map.getZoom() < 11) { setData(empty); setWarning('Zoom in closer to see layers.'); return; }
+      setWarning('Loading…');
       try {
         const res = await fetch(`/api/map-data?bbox=${map.getBounds().toArray().flat().join(',')}`, { signal: ctrl.signal });
         const json = await res.json();
-        if (res.ok) setData(json);
+        if (res.ok) { setData(json); setWarning(''); }
         else { setData(empty); setWarning(json.error); }
       } catch { /* replaced by a newer request */ }
     };
     void load();
     map.on('moveend', load);
     return () => { ctrl?.abort(); map.off('moveend', load); };
-  }, [map]);
+  }, [map, active, retry]);
 
   useEffect(() => {
     if (!data) return;
@@ -102,7 +107,7 @@ export function MapLayers({ map, canUpload }: { map: maplibregl.Map; canUpload: 
       const hit = map.getZoom() >= 11 && data?.features.find((f) =>
         ['water', 'buffer'].includes(f.properties?.layer) && f.geometry.type.includes('Polygon') &&
         turf.booleanPointInPolygon(here, f as GeoJSON.Feature<GeoJSON.Polygon>));
-      setWarning(hit ? `⚠ Inside ${hit.properties?.name}. Check the rules before buying.` : '');
+      setNear(hit ? `⚠ Inside ${hit.properties?.name}. Check the rules before buying.` : '');
     };
     map.on('click', popup);
     map.on('moveend', check);
@@ -124,11 +129,16 @@ export function MapLayers({ map, canUpload }: { map: maplibregl.Map; canUpload: 
 
   return (
     <>
-      {warning && <p role="alert" className="fixed left-1/2 top-32 z-20 w-max max-w-[92vw] -translate-x-1/2 rounded-xl bg-amber-100 px-4 py-2 text-xs font-semibold text-amber-900">{warning}</p>}
       <div className="fixed bottom-20 left-4 z-20 max-h-[55vh] overflow-y-auto rounded-xl plotu-floating p-2 text-xs text-[#111827]">
         <button type="button" className="font-semibold" aria-expanded={open} onClick={() => setOpen(!open)}>Map layers {open ? '▾' : '▸'}</button>
         {open && (
           <div className="mt-2 space-y-1.5">
+            {near && <p role="alert" className="max-w-[12rem] text-amber-800">{near}</p>}
+            {warning && (
+              <p role="status" className="max-w-[12rem] text-amber-800">
+                {warning} {warning.includes('busy') && <button type="button" className="underline" onClick={() => setRetry(retry + 1)}>Retry</button>}
+              </p>
+            )}
             {(Object.keys(KINDS) as Kind[]).map((k) => (
               <label key={k} className="flex items-center gap-2">
                 <input type="checkbox" checked={!hidden.includes(k)} onChange={() => setHidden(hidden.includes(k) ? hidden.filter((h) => h !== k) : [...hidden, k])} />

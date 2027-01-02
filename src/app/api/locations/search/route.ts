@@ -39,38 +39,51 @@ export async function GET(request: NextRequest) {
 
   const lower = q.toLowerCase();
   if (!local.length) local = FALLBACK_TELANGANA_LOCATIONS.filter((l) => l.name_en.toLowerCase().includes(lower));
-  // Saved Telangana places that start with the query come first, then all-India results
+  // Places starting with the typed text come first, then OpenStreetMap results, then other saved matches
   const first = local.filter((l) => l.name_en.toLowerCase().startsWith(lower));
-  const india = await searchIndia(q);
+  const enter = request.nextUrl.searchParams.get('enter') === '1';
+  let osm = await searchPhoton(q);
+  // Nominatim does not allow search-as-you-type, so it is asked only when the user presses Enter
+  if (!osm.length && enter) osm = await searchNominatim(q);
   const rest = local.filter((l) => !first.includes(l));
-  return NextResponse.json({ locations: [...first, ...india, ...rest].slice(0, 8) });
+  return NextResponse.json({ locations: [...first, ...osm, ...rest].slice(0, 8) });
 }
 
-// PIN codes use Nominatim; names use Photon (its public server allows search-as-you-type, fair use)
-async function searchIndia(q: string): Promise<TelanganaLocationHit[]> {
-  const pin = /^\d{6}$/.test(q);
-  const url = pin
-    ? `https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&countrycodes=in&postalcode=${q}`
-    : `https://photon.komoot.io/api/?limit=10&lang=en&bbox=68,6,97.5,37.6&q=${encodeURIComponent(q)}`;
+const HEADERS = { 'User-Agent': 'plotu (https://plotu.onrender.com)' };
+
+function hit(name: string, area: string, lng: number, lat: number, type: string): TelanganaLocationHit {
+  return {
+    id: `osm-${lng}-${lat}-${name}`, name_en: name, name_te: name, location_type: 'place', district: area, mandal: null,
+    lng, lat, zoom_level: type === 'city' ? 11.5 : type === 'town' ? 13 : 15,
+  };
+}
+
+async function searchPhoton(q: string): Promise<TelanganaLocationHit[]> {
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'plotu (https://plotu.onrender.com)' }, signal: AbortSignal.timeout(4000), next: { revalidate: 86400 } });
+    const res = await fetch(`https://photon.komoot.io/api/?limit=10&lang=en&lat=17.4&lon=78.47&bbox=77.2,15.8,81.35,19.95&q=${encodeURIComponent(q)}`, { headers: HEADERS, signal: AbortSignal.timeout(6000) });
     if (!res.ok) return [];
     const { features = [] } = await res.json();
     return features
-      .filter((f: any) => pin || f.properties.countrycode === 'IN')
+      .filter((f: any) => f.properties.state === 'Telangana' && f.properties.name)
       .slice(0, 6)
-      .map((f: any, i: number) => {
+      .map((f: any) => {
         const p = f.properties;
-        const name = pin ? `${q}, ${p.name ?? ''}` : p.name;
-        const area = pin ? p.display_name : [p.county ?? p.city, p.state, p.postcode].filter(Boolean).join(', ');
-        const type = p.osm_value ?? p.type;
-        return {
-          id: `geo-${i}-${f.geometry.coordinates.join('-')}`,
-          name_en: name, name_te: name, location_type: 'place', district: area ?? '', mandal: null,
-          lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
-          zoom_level: type === 'state' ? 7 : type === 'city' ? 11 : 14,
-        };
+        const [lng, lat] = f.geometry.coordinates;
+        return hit(p.name, [p.district ?? p.city, p.county, p.postcode].filter(Boolean).join(', '), lng, lat, p.osm_value);
       });
+  } catch {
+    return [];
+  }
+}
+
+async function searchNominatim(q: string): Promise<TelanganaLocationHit[]> {
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=6&q=${encodeURIComponent(`${q}, Telangana`)}`, { headers: HEADERS, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return [];
+    const rows: any[] = await res.json();
+    return rows
+      .filter((r) => r.display_name.includes('Telangana'))
+      .map((r) => hit(r.name || q, r.display_name, Number(r.lon), Number(r.lat), r.addresstype));
   } catch {
     return [];
   }

@@ -11,12 +11,13 @@ import { OtpGateModal } from '@/components/auth/OtpGateModal';
 import { RazorpayCheckoutButton } from '@/components/payments/RazorpayCheckoutButton';
 
 interface ListLandModalProps {
+  initialPin?: { lng: number; lat: number };
   locale: Locale;
   onClose: () => void;
   onCreated: () => void;
 }
 
-export function ListLandModal({ locale, onClose, onCreated }: ListLandModalProps) {
+export function ListLandModal({ locale, onClose, onCreated, initialPin }: ListLandModalProps) {
   const t = DICTIONARY[locale];
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [showOtp, setShowOtp] = useState(false);
@@ -28,7 +29,11 @@ export function ListLandModal({ locale, onClose, onCreated }: ListLandModalProps
   const [landType, setLandType] = useState<'open_plot' | 'farm_land'>('open_plot');
   const [sellerRole, setSellerRole] = useState<'direct_owner' | 'authorized_mediator' | 'developer'>('direct_owner');
   const [farmPrivacyMode, setFarmPrivacyMode] = useState<'exact' | 'approximate_500m'>('exact');
-  const [pin, setPin] = useState({ lng: 78.4721, lat: 17.1684 });
+  const [pin, setPin] = useState(() =>
+    initialPin
+      ? { lng: Number(initialPin.lng.toFixed(6)), lat: Number(initialPin.lat.toFixed(6)) }
+      : { lng: 78.4721, lat: 17.1684 }
+  );
   const [draftPolygon, setDraftPolygon] = useState<GeoJSON.Polygon | null>(null);
 
   // Step 2 state

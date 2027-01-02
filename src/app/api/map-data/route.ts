@@ -14,12 +14,17 @@ export async function GET(req: NextRequest) {
   const box = [s, w, n, e].map((v) => v.toFixed(2)).join(',');
   const query = `[out:json][timeout:20];(way["natural"="water"](${box});way["landuse"="industrial"](${box});way["highway"~"^(motorway|trunk|construction|proposed)$"](${box}););out geom 1500;`;
   try {
-    const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`, {
-      headers: { 'User-Agent': 'plotu (https://plotu.onrender.com)' },
-      signal: AbortSignal.timeout(25000),
-      next: { revalidate: 86400 },
-    });
-    if (!res.ok) throw new Error(String(res.status));
+    // The public servers are often busy, so a second one is tried before giving up
+    let res: Response | null = null;
+    for (const server of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+      res = await fetch(`${server}?data=${encodeURIComponent(query)}`, {
+        headers: { 'User-Agent': 'plotu (https://plotu.onrender.com)' },
+        signal: AbortSignal.timeout(12000),
+        next: { revalidate: 86400 },
+      }).catch(() => null);
+      if (res?.ok) break;
+    }
+    if (!res?.ok) throw new Error('busy');
     const { elements = [] } = await res.json();
     const features = elements
       .filter((e: any) => e.geometry?.length > 1)

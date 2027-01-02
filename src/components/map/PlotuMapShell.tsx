@@ -31,15 +31,37 @@ interface PlotuMapShellProps {
   signedIn?: boolean;
 }
 
-const DEFAULT_ZOOM = 4.2;
+const DEFAULT_CENTER: [number, number] = [78.44, 17.28]; // Greater Hyderabad / Telangana corridors
+const DEFAULT_ZOOM = 10.2;
+const TELANGANA: [[number, number], [number, number]] = [[77.2, 15.8], [81.35, 19.95]];
 
-// Vector street map. Its own border lines are removed and India's outline is drawn from /india.geojson
-const STREET_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-const SATELLITE_URL =
-  process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ||
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const INDIA_BOUNDS: [[number, number], [number, number]] = [[68, 6.5], [97.5, 37.5]]; // Kanyakumari to Ladakh
-const FIT = { padding: { top: 90, bottom: 70, left: 20, right: 20 } };
+const STREET_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  // Required by any layer that draws text (the boundary watermark)
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: {
+    osm: {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      attribution: '© OpenStreetMap contributors · Plotu GIS',
+    },
+    satellite: {
+      type: 'raster',
+      tiles: [
+        process.env.NEXT_PUBLIC_SATELLITE_TILE_URL ||
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      attribution: 'Imagery © Esri · Plotu GIS',
+    },
+  },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': '#F4F5F7' } },
+    { id: 'street-raster', type: 'raster', source: 'osm', layout: { visibility: 'visible' } },
+    { id: 'sat-raster', type: 'raster', source: 'satellite', layout: { visibility: 'none' } },
+  ],
+};
 
 export function PlotuMapShell({
   initialListings,
@@ -52,6 +74,9 @@ export function PlotuMapShell({
 
   const [lang, setLang] = useState<Lang>('en');
   const locale: Locale = lang === 'te' ? 'te' : 'en';
+  const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const fetchRef = useRef<() => void>(() => {});
+  const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
   const [isSatellite, setIsSatellite] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [allListings, setListings] = useState<PublicListing[]>(initialListings);
@@ -88,18 +113,16 @@ export function PlotuMapShell({
   const [showListModal, setShowListModal] = useState(false);
 
   const t = DICTIONARY[locale];
-  const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
-  const fetchRef = useRef<() => void>(() => {});
 
   const fetchViewport = useCallback(async () => {
     const map = mapRef.current;
     if (!map) return;
     const b = map.getBounds();
     const params = new URLSearchParams({
-      minLng: Math.max(50, b.getWest()).toFixed(5),
-      minLat: Math.max(-5, b.getSouth()).toFixed(5),
-      maxLng: Math.min(115, b.getEast()).toFixed(5),
-      maxLat: Math.min(47, b.getNorth()).toFixed(5),
+      minLng: b.getWest().toFixed(5),
+      minLat: b.getSouth().toFixed(5),
+      maxLng: b.getEast().toFixed(5),
+      maxLat: b.getNorth().toFixed(5),
       zoom: String(Math.round(map.getZoom())),
       screenedOnly: String(filters.screenedOnly),
     });
@@ -259,30 +282,22 @@ export function PlotuMapShell({
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: STREET_STYLE,
-      bounds: INDIA_BOUNDS,
-      fitBoundsOptions: FIT,
-      minZoom: 2.5,
+      bounds: TELANGANA,
+      fitBoundsOptions: { padding: 60 },
+      minZoom: 5,
+      maxBounds: [
+        [68, 9],
+        [90, 27],
+      ],
     });
 
     mapRef.current = map;
 
     map.on('load', () => {
-      for (const layer of map.getStyle().layers) {
-        if ('source-layer' in layer && layer['source-layer'] === 'boundary') map.removeLayer(layer.id);
-      }
-      map.addSource('satellite', { type: 'raster', tiles: [SATELLITE_URL], tileSize: 256, attribution: 'Imagery © Esri' });
-      map.addLayer({ id: 'sat-raster', type: 'raster', source: 'satellite', layout: { visibility: 'none' } });
-      map.addSource('india', { type: 'geojson', data: '/india.geojson', attribution: 'Boundaries: DataMeet (CC BY 4.0)' });
-      map.addLayer({
-        id: 'india-lines',
-        type: 'line',
-        source: 'india',
-        paint: {
-          'line-color': ['match', ['get', 'kind'], 'country', '#374151', '#9CA3AF'],
-          'line-width': ['match', ['get', 'kind'], 'country', 1.8, 0.7],
-        },
-      });
+      map.addSource('telangana', { type: 'geojson', data: '/telangana.geojson' });
+      map.addLayer({ id: 'telangana-line', type: 'line', source: 'telangana', paint: { 'line-color': '#111827', 'line-width': 2 } });
       setReadyMap(map);
+      setZoom(map.getZoom());
       fetchRef.current();
     });
 
@@ -307,8 +322,9 @@ export function PlotuMapShell({
   // Toggle Satellite/Hybrid basemap
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.getLayer('sat-raster')) return;
+    if (!map || !map.isStyleLoaded()) return;
     map.setLayoutProperty('sat-raster', 'visibility', isSatellite ? 'visible' : 'none');
+    map.setLayoutProperty('street-raster', 'visibility', isSatellite ? 'none' : 'visible');
   }, [isSatellite]);
 
   useEffect(() => {
@@ -441,6 +457,10 @@ export function PlotuMapShell({
         onChangeFilters={setFilters}
         onSelectLocation={(loc: TelanganaLocationHit) => {
           void findCorridor(loc.name_en).then(setCorridor);
+          searchMarkerRef.current?.remove();
+          if (mapRef.current) {
+            searchMarkerRef.current = new maplibregl.Marker({ color: '#DC2626' }).setLngLat([loc.lng, loc.lat]).addTo(mapRef.current);
+          }
           mapRef.current?.flyTo({
             center: [loc.lng, loc.lat],
             zoom: loc.zoom_level,
@@ -544,11 +564,11 @@ export function PlotuMapShell({
         <button
           type="button"
           onClick={() =>
-            mapRef.current?.fitBounds(INDIA_BOUNDS, { ...FIT, duration: 700 })
+            mapRef.current?.fitBounds(TELANGANA, { padding: 60, duration: 700 })
           }
           className="rounded-xl plotu-floating p-2.5 text-[#111827] hover:bg-[#F8FAFC]"
-          aria-label="Recenter India"
-          title="Recenter India"
+          aria-label="Recenter Telangana"
+          title="Recenter Telangana"
         >
           <Crosshair className="h-4 w-4" />
         </button>
@@ -557,6 +577,7 @@ export function PlotuMapShell({
       {/* 3-Step + List Land Wizard Modal */}
       {showListModal && (
         <ListLandModal
+          initialPin={mapRef.current?.getCenter()}
           locale={locale}
           onClose={() => setShowListModal(false)}
           onCreated={() => {

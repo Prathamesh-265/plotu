@@ -45,17 +45,44 @@ export function TopControlBar({ lang, onChangeLang, filters, onChangeFilters, on
   const [showHits, setShowHits] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
+  const [note, setNote] = useState('');
+
+  const search = async (text: string, enter: boolean, signal?: AbortSignal) => {
+    setNote('Searching…');
+    try {
+      const res = await fetch(`/api/locations/search?q=${encodeURIComponent(text)}${enter ? '&enter=1' : ''}`, { signal });
+      if (!res.ok) throw new Error();
+      const found: TelanganaLocationHit[] = (await res.json()).locations ?? [];
+      setHits(found);
+      setNote(found.length ? '' : 'No place found in Telangana. Press Enter to search more.');
+      return found;
+    } catch {
+      if (!signal?.aborted) setNote('Search failed. Please try again.');
+      return [];
+    }
+  };
+
+  const choose = (h: TelanganaLocationHit) => {
+    onSelectLocation(h);
+    setShowHits(false);
+  };
+
   useEffect(() => {
-    if (query.trim().length < 3) { setHits([]); return; }
+    const text = query.trim();
+    if (text.length < 2) { setHits([]); setNote(''); return; }
     const ctrl = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/locations/search?q=${encodeURIComponent(query.trim())}`, { signal: ctrl.signal });
-        if (res.ok) setHits((await res.json()).locations ?? []);
-      } catch { /* a newer search replaced this one */ }
-    }, 400);
+    const timer = setTimeout(() => void search(text, false, ctrl.signal), 350);
     return () => { clearTimeout(timer); ctrl.abort(); };
   }, [query]);
+
+  // Enter always goes to the best match for exactly what is typed
+  const submit = async () => {
+    const text = query.trim();
+    if (text.length < 2) return;
+    setShowHits(true);
+    const found = await search(text, true);
+    if (found[0]) choose(found[0]);
+  };
 
   const range = (label: string, items: [string, number?, number?][], minKey: 'minPriceTotal' | 'minAreaSqyd', maxKey: 'maxPriceTotal' | 'maxAreaSqyd') => (
     <div>
@@ -76,9 +103,13 @@ export function TopControlBar({ lang, onChangeLang, filters, onChangeFilters, on
           <Link href="/" className="font-display text-base font-bold">plotu</Link>
           <Search className="h-4 w-4 text-[#475569]" />
           <input value={query} placeholder={placeholder} aria-label={placeholder}
-            onChange={(e) => { setQuery(e.target.value); setShowHits(true); }}
+            onChange={(e) => { setQuery(e.target.value); setHits([]); setShowHits(true); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
             className="w-full bg-transparent text-sm font-normal focus:outline-none" />
         </div>
+        {showHits && note && (
+          <p role="status" className="absolute top-full z-40 mt-2 w-full rounded-xl plotu-floating px-3 py-2 text-xs text-[#111827]">{note}</p>
+        )}
         {showHits && hits.length > 0 && (
           <ul className="absolute top-full z-40 mt-2 max-h-72 w-full overflow-y-auto rounded-2xl plotu-floating">
             {hits.map((h) => {
@@ -86,7 +117,7 @@ export function TopControlBar({ lang, onChangeLang, filters, onChangeFilters, on
               return (
                 <li key={h.id}>
                   <button type="button" className="flex w-full gap-2 px-3 py-2 text-left hover:bg-[#F8FAFC]"
-                    onClick={() => { onSelectLocation(h); setShowHits(false); }}>
+                    onClick={() => choose(h)}>
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
                     <span className="text-sm text-[#111827]">{name}<small className="block text-[#475569]">{h.district}</small></span>
                   </button>

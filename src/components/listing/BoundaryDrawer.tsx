@@ -364,7 +364,7 @@ export function BoundaryDrawer({
       : 0;
 
   return (
-    <div className="space-y-2.5">
+    <div className={full ? 'fixed inset-0 z-50 flex flex-col gap-2 overflow-y-auto bg-white p-2' : 'space-y-2.5'}>
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
         <button type="button" onClick={locate} className="rounded-lg bg-[#111827] px-3 py-1.5 font-semibold text-white">
           Use my live location
@@ -468,7 +468,7 @@ export function BoundaryDrawer({
       )}
 
       {/* MapLibre Satellite Canvas */}
-      <div className={full ? 'fixed inset-0 z-50 bg-white' : 'relative h-64 w-full overflow-hidden rounded-xl border border-[#E2E8F0]'}>
+      <div className={`relative w-full overflow-hidden rounded-xl border border-[#E2E8F0] ${full ? 'min-h-[55vh] flex-1' : 'h-64'}`}>
         <button type="button" onClick={() => setFull(!full)} className="absolute bottom-8 left-2 z-10 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#111827] shadow">
           {full ? 'Done' : 'Full screen'}
         </button>
