@@ -7,7 +7,7 @@ Ultra-minimal, 95% full-bleed map-first real estate marketplace built with Next.
 ## Product Rules & Pricing
 - **Tier 1 (Free — ₹0):** Unverified listings strictly display an offset **500m approximate buffer location only** (exact coordinates and boundary polygons are never exposed publicly or via unlock).
 - **Tier 2 (Paid Remote Verification — ₹3,500 via Razorpay):** Full document screening (Bhu Bharati ROR-1B, Section 22-A, IGRS EC 1983–present, HMDA/DTCP LP/RERA, Master Plan/FTL, Approach Road), exact verified location & indicative boundary, road-corridor tagging (e.g., **Ratan Tata Greenfield Road**), and downloadable Plotu Verified Land Card PDF.
-- **Buyers:** Free (`₹0`) with Turnstile-protected OTP unlock (capped at 15 unlocks/day).
+- **Buyers:** Free (`₹0`) with OTP unlock (capped at 15 unlocks/day).
 
 ## Zero-Trust Security Architecture
 1. **Database & PostGIS (`supabase/migrations/`):**
@@ -16,7 +16,7 @@ Ultra-minimal, 95% full-bleed map-first real estate marketplace built with Next.
    - `public_listings_view WITH (security_invoker = true)` masks unverified `pin_geom` (deterministic ~500m offset) and hides `display_boundary_geom`.
    - `supabase/tests/rls_security.test.sql`: 12-assertion pgTAP security suite.
 2. **Authentication & Middleware (`src/middleware.ts`, `src/app/login/`, `src/app/api/auth/`):**
-   - Dedicated `/login` page supporting **Phone (+91 SMS OTP)** and **Email (6-digit OTP or Password)** with Cloudflare Turnstile CAPTCHA, 60s resend cooldown, and sliding-window rate limits.
+   - Dedicated `/login` page supporting **Phone (+91 SMS OTP)** and **Email (6-digit OTP or Password)** with 60s resend cooldown, and sliding-window rate limits.
    - Strict CSRF `Origin` validation on all mutating `/api/*` routes (exempting HMAC-verified `/api/webhooks/*` and Bearer-protected `/api/cron/*`).
    - AAL2 MFA enforcement on `/admin/verify` and `/admin/audit`.
 3. **Razorpay Payment Gateway (`src/app/api/payments/razorpay/`, `src/app/api/webhooks/razorpay/`, `src/components/payments/RazorpayCheckoutButton.tsx`):**

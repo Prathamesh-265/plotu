@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
-import { hashIdentifier } from '@/lib/security/turnstile';
+import { hashIdentifier } from '@/lib/security/otp-limits';
 import type { PlotuRole } from '@/lib/security/auth';
 
 const SENSITIVE_KEY_PATTERN = /(otp|token|secret|password|authorization|cookie|signature)/i;

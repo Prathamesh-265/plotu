@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { requireAuth, AuthError } from '@/lib/security/auth';
 import { CreateListingSchema } from '@/lib/validation/schemas';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
-import { hashIdentifier } from '@/lib/security/turnstile';
+import { hashIdentifier } from '@/lib/security/otp-limits';
 import { logSecurityEvent } from '@/lib/security/audit';
 
 function generateListingCode(): string {

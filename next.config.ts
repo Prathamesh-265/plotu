@@ -7,14 +7,14 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 const ContentSecurityPolicy = [
   "default-src 'self'",
   // The local dev server (without Turbopack) needs eval; the live site does not
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com https://checkout.razorpay.com`,
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''} https://checkout.razorpay.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   `img-src 'self' data: blob: ${supabaseHost} https://tiles.openfreemap.org https://server.arcgisonline.com https://tile.openstreetmap.org`,
-  `connect-src 'self' ${supabaseHost} wss://*.supabase.co https://tiles.openfreemap.org https://server.arcgisonline.com https://tile.openstreetmap.org https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com`,
+  `connect-src 'self' ${supabaseHost} wss://*.supabase.co https://tiles.openfreemap.org https://server.arcgisonline.com https://tile.openstreetmap.org https://api.razorpay.com https://lumberjack.razorpay.com`,
   "worker-src 'self' blob:",
-  "child-src 'self' blob: https://challenges.cloudflare.com https://api.razorpay.com",
-  "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
+  "child-src 'self' blob: https://api.razorpay.com",
+  "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

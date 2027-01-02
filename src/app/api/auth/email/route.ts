@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { checkSlidingRateLimit } from '@/lib/security/rate-limit';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { logSecurityEvent } from '@/lib/security/audit';
@@ -9,7 +8,6 @@ const EmailAuthSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('magic_otp'),
     email: z.string().trim().email().max(160),
-    turnstileToken: z.string().min(5),
   }),
   z.object({
     mode: z.literal('verify_otp'),
@@ -20,12 +18,11 @@ const EmailAuthSchema = z.discriminatedUnion('mode', [
     mode: z.literal('password'),
     email: z.string().trim().email().max(160),
     password: z.string().min(10).max(128),
-    turnstileToken: z.string().min(5),
   }),
 ]);
 
 /**
- * Turnstile-protected, rate-limited Email Login (6-digit Email OTP or Password).
+ * Rate-limited Email Login (6-digit Email OTP or Password).
  * Never leaks account existence on errors.
  */
 export async function POST(request: NextRequest) {
@@ -56,10 +53,6 @@ export async function POST(request: NextRequest) {
   const data = parsed.data;
 
   if (data.mode === 'magic_otp') {
-    const captchaOk = await verifyTurnstileToken(data.turnstileToken, clientIp);
-    if (!captchaOk) {
-      return NextResponse.json({ error: 'CAPTCHA verification failed.' }, { status: 403 });
-    }
     const { error } = await supabase.auth.signInWithOtp({
       email: data.email,
       options: { shouldCreateUser: true },
@@ -94,12 +87,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, userId: verifyData.user.id });
   }
 
-  // Password mode (with Turnstile)
-  const captchaOk = await verifyTurnstileToken(data.turnstileToken, clientIp);
-  if (!captchaOk) {
-    return NextResponse.json({ error: 'CAPTCHA verification failed.' }, { status: 403 });
-  }
-
+  // Password mode
   const { data: pwData, error: pwError } = await supabase.auth.signInWithPassword({
     email: data.email,
     password: data.password,

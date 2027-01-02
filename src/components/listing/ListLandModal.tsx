@@ -213,7 +213,7 @@ export function ListLandModal({ locale, onClose, onCreated, initialPin }: ListLa
                     <div className="text-[11px] text-[#475569]">
                       {verifiedPhone
                         ? `Verified: ${verifiedPhone}`
-                        : 'Turnstile-protected OTP required before publishing'}
+                        : 'OTP required before publishing'}
                     </div>
                   </div>
                   <button

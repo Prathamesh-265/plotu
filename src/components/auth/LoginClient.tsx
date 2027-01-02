@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Phone, Mail, ShieldCheck, ArrowLeft, Lock } from 'lucide-react';
-import { TurnstileField } from '@/components/auth/TurnstileField';
 import { safeNextPath } from '@/lib/security/safe-next';
 
 export function LoginClient() {
@@ -20,10 +19,6 @@ export function LoginClient() {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const [turnstileToken, setTurnstileToken] = useState(
-    process.env.NODE_ENV === 'development' ? 'dev-turnstile-bypass' : ''
-  );
-  const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +48,7 @@ export function LoginClient() {
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneE164, turnstileToken: turnstileToken || 'pending' }),
+        body: JSON.stringify({ phoneE164 }),
       });
       const data = (await res.json()) as { error?: string; retryAfterSec?: number };
       if (!res.ok) {
@@ -65,7 +60,6 @@ export function LoginClient() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send OTP');
     } finally {
-      setCaptchaAttempt((n) => n + 1);
       setLoading(false);
     }
   };
@@ -86,7 +80,6 @@ export function LoginClient() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {
-      setCaptchaAttempt((n) => n + 1);
       setLoading(false);
     }
   };
@@ -104,7 +97,6 @@ export function LoginClient() {
             mode: 'password',
             email,
             password,
-            turnstileToken: turnstileToken || 'pending',
           }),
         });
         const data = (await res.json()) as { error?: string };
@@ -120,7 +112,6 @@ export function LoginClient() {
           body: JSON.stringify({
             mode: 'magic_otp',
             email,
-            turnstileToken: turnstileToken || 'pending',
           }),
         });
         const data = (await res.json()) as { error?: string };
@@ -140,7 +131,6 @@ export function LoginClient() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
-      setCaptchaAttempt((n) => n + 1);
       setLoading(false);
     }
   };
@@ -231,7 +221,6 @@ export function LoginClient() {
                   </div>
                 </div>
 
-                <TurnstileField onToken={setTurnstileToken} resetKey={captchaAttempt} />
 
                 <button
                   type="submit"
@@ -360,7 +349,7 @@ export function LoginClient() {
           <div className="flex items-center gap-2 border-t border-[#E2E8F0] pt-3 text-[11px] text-[#475569]">
             <Lock className="h-3.5 w-3.5 shrink-0 text-[#047857]" />
             <span>
-              Protected by Turnstile anti-pumping, RLS, and AAL2 MFA for verifier/admin accounts.
+              Protected by OTP limits, RLS, and AAL2 MFA for verifier/admin accounts.
             </span>
           </div>
         </div>

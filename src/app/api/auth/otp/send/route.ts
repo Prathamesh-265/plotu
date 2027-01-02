@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SendOtpSchema } from '@/lib/validation/schemas';
 import {
-  verifyTurnstileToken,
   checkAndRecordOtpRateLimit,
   isValidIndianPhoneE164,
-} from '@/lib/security/turnstile';
+} from '@/lib/security/otp-limits';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { logSecurityEvent } from '@/lib/security/audit';
 
@@ -16,25 +15,14 @@ export async function POST(request: NextRequest) {
   const parsed = SendOtpSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: 'Valid Indian +91 mobile number and CAPTCHA token required.' },
+      { error: 'Valid Indian +91 mobile number required.' },
       { status: 400 }
     );
   }
 
-  const { phoneE164, turnstileToken } = parsed.data;
+  const { phoneE164 } = parsed.data;
   if (!isValidIndianPhoneE164(phoneE164)) {
     return NextResponse.json({ error: 'Only Indian +91 numbers are supported.' }, { status: 400 });
-  }
-
-  const captchaOk = await verifyTurnstileToken(turnstileToken, clientIp);
-  if (!captchaOk) {
-    await logSecurityEvent({
-      eventType: 'otp_turnstile_failed',
-      resourceType: 'auth_otp',
-      outcome: 'denied',
-      clientIp,
-    });
-    return NextResponse.json({ error: 'CAPTCHA verification failed.' }, { status: 403 });
   }
 
   const quota = await checkAndRecordOtpRateLimit(phoneE164, clientIp);

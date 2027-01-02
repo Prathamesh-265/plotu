@@ -14,37 +14,6 @@ export function hashIdentifier(raw: string): string {
 }
 
 /**
- * Verifies Cloudflare Turnstile token server-side before dispatching Phone OTPs.
- */
-export async function verifyTurnstileToken(token: string, remoteIp?: string): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) {
-    // Fail-closed in production; allow explicit local dev bypass only when NODE_ENV=development
-    if (process.env.NODE_ENV === 'development' && token === 'dev-turnstile-bypass') {
-      return true;
-    }
-    return false;
-  }
-
-  const body = new URLSearchParams({
-    secret,
-    response: token,
-    ...(remoteIp ? { remoteip: remoteIp } : {}),
-  });
-
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-    cache: 'no-store',
-  });
-
-  if (!response.ok) return false;
-  const result = (await response.json()) as { success?: boolean };
-  return result.success === true;
-}
-
-/**
  * Enforces anti-OTP pumping rules:
  * - 60-second resend cooldown per phone
  * - Max 5 OTPs per 24 hours per phone OR per IP (OTP_DAILY_LIMIT overrides it for testing)

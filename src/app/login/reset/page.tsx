@@ -2,13 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { TurnstileField } from '@/components/auth/TurnstileField';
 
 export default function ResetPasswordPage() {
   const [step, setStep] = useState<'email' | 'code' | 'password' | 'done'>('email');
   const [email, setEmail] = useState('');
   const [value, setValue] = useState('');
-  const [captcha, setCaptcha] = useState(process.env.NODE_ENV === 'development' ? 'dev-turnstile-bypass' : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,7 +16,7 @@ export default function ResetPasswordPage() {
     setError(null);
     const [url, body, next] =
       step === 'email'
-        ? (['/api/auth/email', { mode: 'magic_otp', email, turnstileToken: captcha }, 'code'] as const)
+        ? (['/api/auth/email', { mode: 'magic_otp', email }, 'code'] as const)
         : step === 'code'
           ? (['/api/auth/email', { mode: 'verify_otp', email, token: value.trim() }, 'password'] as const)
           : (['/api/auth/password', { password: value }, 'done'] as const);
@@ -54,7 +52,6 @@ export default function ResetPasswordPage() {
               <>
                 <input type="email" required aria-label="Email" placeholder="Your email" value={email}
                   onChange={(e) => setEmail(e.target.value)} className={input} />
-                <TurnstileField onToken={setCaptcha} resetKey={0} />
               </>
             )}
             {step === 'code' && (
@@ -65,7 +62,7 @@ export default function ResetPasswordPage() {
               <input type="password" required minLength={10} autoComplete="new-password" aria-label="New password"
                 placeholder="New password (10+ characters)" value={value} onChange={(e) => setValue(e.target.value)} className={input} />
             )}
-            <button type="submit" disabled={busy || (step === 'email' && !captcha)}
+            <button type="submit" disabled={busy}
               className="w-full rounded-xl bg-[#111827] py-2.5 text-xs font-semibold text-white disabled:opacity-50">
               {busy ? 'Please wait…' : step === 'email' ? 'Send code' : step === 'code' ? 'Verify code' : 'Save password'}
             </button>

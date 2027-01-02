@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, ShieldCheck, Phone } from 'lucide-react';
 import { DICTIONARY, type Locale } from '@/lib/i18n/dictionary';
-import { TurnstileField } from '@/components/auth/TurnstileField';
 
 interface OtpGateModalProps {
   locale: Locale;
@@ -17,12 +16,8 @@ export function OtpGateModal({ locale, onClose, onVerified }: OtpGateModalProps)
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [cooldown, setCooldown] = useState(0);
-  const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [turnstileToken, setTurnstileToken] = useState(
-    process.env.NODE_ENV === 'development' ? 'dev-turnstile-bypass' : ''
-  );
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -44,7 +39,7 @@ export function OtpGateModal({ locale, onClose, onVerified }: OtpGateModalProps)
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneE164, turnstileToken: turnstileToken || 'turnstile-pending' }),
+        body: JSON.stringify({ phoneE164 }),
       });
       const data = (await res.json()) as { error?: string; retryAfterSec?: number };
       if (!res.ok) {
@@ -56,7 +51,6 @@ export function OtpGateModal({ locale, onClose, onVerified }: OtpGateModalProps)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send OTP');
     } finally {
-      setCaptchaAttempt((n) => n + 1);
       setLoading(false);
     }
   };
@@ -77,7 +71,6 @@ export function OtpGateModal({ locale, onClose, onVerified }: OtpGateModalProps)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {
-      setCaptchaAttempt((n) => n + 1);
       setLoading(false);
     }
   };
@@ -133,7 +126,6 @@ export function OtpGateModal({ locale, onClose, onVerified }: OtpGateModalProps)
               </div>
             </div>
 
-            <TurnstileField onToken={setTurnstileToken} resetKey={captchaAttempt} />
 
             <button
               type="submit"

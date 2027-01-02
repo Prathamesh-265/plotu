@@ -96,7 +96,6 @@ export const CreateListingSchema = z.object({
 
 export const SendOtpSchema = z.object({
   phoneE164: IndianPhoneSchema,
-  turnstileToken: z.string().min(5),
 });
 
 export const VerifyOtpSchema = z.object({
