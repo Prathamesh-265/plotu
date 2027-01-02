@@ -36,9 +36,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'var(--font-plus-jakarta)', 'var(--font-telugu)', 'system-ui', 'sans-serif'],
-        display: ['var(--font-plus-jakarta)', 'var(--font-inter)', 'var(--font-telugu)', 'system-ui', 'sans-serif'],
-        telugu: ['var(--font-telugu)', 'sans-serif'],
+        sans: ['var(--font-inter)', 'var(--font-plus-jakarta)', '"Noto Sans Telugu"', '"Nirmala UI"', 'system-ui', 'sans-serif'],
+        display: ['var(--font-plus-jakarta)', 'var(--font-inter)', '"Noto Sans Telugu"', '"Nirmala UI"', 'system-ui', 'sans-serif'],
+        telugu: ['"Noto Sans Telugu"', '"Nirmala UI"', 'sans-serif'],
       },
       boxShadow: {
         floating: '0 4px 14px rgba(17, 24, 39, 0.12)',

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Plus_Jakarta_Sans, Noto_Sans_Telugu } from 'next/font/google';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
 const inter = Inter({
@@ -11,13 +11,6 @@ const inter = Inter({
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   variable: '--font-plus-jakarta',
-  display: 'swap',
-});
-
-const notoTelugu = Noto_Sans_Telugu({
-  subsets: ['telugu'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-telugu',
   display: 'swap',
 });
 
@@ -70,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${plusJakarta.variable} ${notoTelugu.variable}`}
+      className={`${inter.variable} ${plusJakarta.variable}`}
     >
       <body className="font-sans antialiased bg-[#F4F5F7] text-[#111827] selection:bg-[#111827] selection:text-white overflow-x-hidden">
         {children}
